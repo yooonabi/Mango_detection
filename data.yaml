@@ -1,0 +1,13 @@
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 3
+names: ['ripe-mango', 'unhealthy', 'unripe-mango']
+
+roboflow:
+  workspace: model-1-6r5lt
+  project: mango-detection-h6com
+  version: 1
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/model-1-6r5lt/mango-detection-h6com/dataset/1

@@ -1,0 +1,8 @@
+opencv-python-headless
+requests
+python-dotenv
+ultralytics
+seaborn
+rich
+matplotlib
+pandas
