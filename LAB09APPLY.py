@@ -33,6 +33,8 @@ class SmartDetector:
 
         # State Variables
         self.last_notification_time = 0
+        self.detection_start_time = None
+        self.required_duration = 10.0
         self.telegram_enabled = True  # Toggle state
         self.notification_queue = []
         self.running = True
@@ -164,10 +166,20 @@ class SmartDetector:
 
         # 3. Notification Status (Bottom Left - Minimal)
         if detected_items and self.telegram_enabled:
+             # Show Persistence Timer
+             if self.detection_start_time:
+                elapsed = current_time - self.detection_start_time
+                remaining = max(0, self.required_duration - elapsed)
+                if remaining > 0:
+                     cv2.putText(img, f"HOLD: {remaining:.1f}s", (10, h - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2, cv2.LINE_AA)
+                else:
+                     cv2.putText(img, "CAPTURING...", (10, h - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2, cv2.LINE_AA)
+             
+             # Show Cooldown if applies
              time_diff = current_time - self.last_notification_time
              if time_diff < self.COOLDOWN_SECONDS:
-                remaining = int(self.COOLDOWN_SECONDS - time_diff)
-                cv2.putText(img, f"Cooldown: {remaining}s", (10, h - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (100, 100, 255), 1, cv2.LINE_AA)
+                pass # Optionally show cooling down
+
 
         # 4. Simple Toast (Fading text only)
         self.notification_queue = [
@@ -242,17 +254,33 @@ class SmartDetector:
                 # --- Logic ---
                 current_time = time.time()
                 if detected_items and self.telegram_enabled:
-                    # Check Cooldown
-                    if (
-                        current_time - self.last_notification_time
-                        > self.COOLDOWN_SECONDS
-                    ):
-                        target = detected_items[0]
-                        msg = f"Detection of {target}"
+                    # 1. Start Timer
+                    if self.detection_start_time is None:
+                        self.detection_start_time = current_time
+                    
+                    # 2. Check Duration
+                    elapsed = current_time - self.detection_start_time
+                    
+                    if elapsed >= self.required_duration:
+                        # Check Cooldown (still respect global cooldown to avoid accidental double-sends)
+                        if (current_time - self.last_notification_time > self.COOLDOWN_SECONDS):
+                            target = detected_items[0]
+                            msg = f"Detection of {target} (Held {self.required_duration}s)"
 
-                        self.add_toast(f"[ALERT] Sending photo...", duration=5.0)
-                        self.send_notification(msg, frame)
-                        self.last_notification_time = current_time
+                            self.add_toast(f"[ALERT] Sending photo...", duration=5.0)
+                            self.send_notification(msg, frame)
+                            
+                            self.last_notification_time = current_time
+                            self.detection_start_time = None # Reset verification
+                        else:
+                             # If we are cooling down, do we reset persistence? 
+                             # Let's keep persistence active so it sends immediately after cooldown?
+                             # Or reset? The user said "force cooldown 10s then send". 
+                             # Actually if we just sent, we might want to wait.
+                             pass
+                else:
+                    # Reset timer if detection lost
+                    self.detection_start_time = None
 
                 # --- Draw Interface ---
                 self.draw_ui(frame, detected_items)
